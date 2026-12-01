@@ -81,6 +81,7 @@
     <string name="channel_desc">La pensée stoïcienne à l\'heure que tu as choisie</string>
     <string name="snooze">Dans %1$d min</string>
     <string name="share_title">Partager</string>
+    <string name="share_language">Langue du partage</string>
     <string name="share_image">Partager l\'image</string>
     <string name="share_text_only">Texte seul</string>
     <string name="share_format_square">Post</string>

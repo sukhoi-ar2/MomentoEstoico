@@ -51,6 +51,11 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.momentoestoico.R
@@ -143,7 +148,9 @@ private fun playBowl(context: Context) {
 
 /**
  * Pantalla para compartir: vista previa animada de la tarjeta (el ensō se pinta y aparece el texto,
- * con el sonido del cuenco), formato post o historia y tres estilos de color.
+ * con el sonido del cuenco), formato post o historia y tres estilos de color. Arriba, discreto, el
+ * idioma de lo que se comparte: empieza en el de la app y se cambia con un toque, sin tocar el
+ * idioma de la app.
  */
 @Composable
 fun ShareSheet(thought: Thought, lang: Lang, sound: Boolean, onSound: (Boolean) -> Unit, onClose: () -> Unit) {
@@ -156,8 +163,9 @@ fun ShareSheet(thought: Thought, lang: Lang, sound: Boolean, onSound: (Boolean) 
     var busy by remember { mutableStateOf(false) }
     var making by remember { mutableFloatStateOf(-1f) }
     var replay by remember { mutableIntStateOf(0) }
-    val card = remember(thought.id, lang, style, format) { QuoteCard(context, thought, lang, style, format) }
-    val film = remember(card) { MomentFilm(context, card, lang) }
+    var shareLang by rememberSaveable(thought.id) { mutableStateOf(lang) }
+    val card = remember(thought.id, shareLang, style, format) { QuoteCard(context, thought, shareLang, style, format) }
+    val film = remember(card) { MomentFilm(context, card, shareLang) }
     val progress = remember { Animatable(0f) }
 
     BackHandler(onBack = onClose)
@@ -189,6 +197,7 @@ fun ShareSheet(thought: Thought, lang: Lang, sound: Boolean, onSound: (Boolean) 
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Caps(stringResource(R.string.share_title), color = zen.accent, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                LangSwitch(shareLang) { shareLang = it }
                 ZenIconButton(Icons.Filled.Close, stringResource(R.string.close), onClose)
             }
 
@@ -251,10 +260,10 @@ fun ShareSheet(thought: Thought, lang: Lang, sound: Boolean, onSound: (Boolean) 
                         scope.launch {
                             try {
                                 if (kind == ShareKind.IMAGE) {
-                                    shareImage(context, card, thought, lang)
+                                    shareImage(context, card, thought, shareLang)
                                 } else {
                                     making = 0f
-                                    shareVideo(context, film, sound, thought, lang) { making = it }
+                                    shareVideo(context, film, sound, thought, shareLang) { making = it }
                                 }
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e
@@ -283,10 +292,36 @@ fun ShareSheet(thought: Thought, lang: Lang, sound: Boolean, onSound: (Boolean) 
                 Modifier
                     .padding(vertical = 6.dp)
                     .clip(CircleShape)
-                    .clickable { shareTextOnly(context, thought, lang) }
+                    .clickable { shareTextOnly(context, thought, shareLang) }
                     .padding(horizontal = 18.dp, vertical = 12.dp),
             ) {
                 Caps(stringResource(R.string.share_text_only), color = zen.muted)
+            }
+        }
+    }
+}
+
+/** «ES · FR» en versalitas, apenas visible: el idioma elegido en tinta, el otro apagado. */
+@Composable
+private fun LangSwitch(selected: Lang, onSelect: (Lang) -> Unit) {
+    val zen = LocalZen.current
+    val label = stringResource(R.string.share_language)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Lang.entries.forEachIndexed { i, l ->
+            if (i > 0) Caps("·", color = zen.line)
+            val name = if (l == Lang.ES) "Español" else "Français"
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .clickable(enabled = l != selected) { onSelect(l) }
+                    .semantics {
+                        role = Role.RadioButton
+                        this.selected = l == selected
+                        contentDescription = "$label: $name"
+                    }
+                    .padding(horizontal = 10.dp, vertical = 15.dp),
+            ) {
+                Caps(l.code, color = if (l == selected) zen.ink else zen.muted)
             }
         }
     }

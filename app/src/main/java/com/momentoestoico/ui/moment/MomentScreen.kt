@@ -8,7 +8,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -72,12 +71,15 @@ private val BREATH_SIZE = 240.dp
 private val BREATH_STROKE = 9.dp
 private val ICON_SIZE = 72.dp
 private val ICON_STROKE = 5.dp
+/** El ensō chico sigue respirando: de este tamaño (exhalado) al completo (inhalado). */
+private const val ICON_EXHALED = 0.8f
 
 /**
  * El momento estoico a pantalla completa. Si [breathe], antes del pensamiento guía dos
  * respiraciones lentas (inhala 4 s, exhala 6 s). El ensō se pinta de un trazo al empezar, crece
  * y mengua; al terminar, el mismo ensō se desliza y se achica hasta su lugar sobre el pensamiento,
- * frenando como un resorte amortiguado.
+ * frenando como un resorte amortiguado. Ahí sigue latiendo al mismo ritmo, sin texto, para quien
+ * quiera seguir respirando mientras lee.
  */
 @Composable
 fun MomentScreen(
@@ -96,6 +98,8 @@ fun MomentScreen(
     val flight = remember(thought.id) { Animatable(if (breathe) 0f else 1f) }
     // Cuánto del trazo está pintado: al empezar la respiración el pincel dibuja el círculo
     val paint = remember(thought.id) { Animatable(if (breathe) 0f else 1f) }
+    // Respiración del ensō chico: 0 = exhalado, 1 = inhalado
+    val pulse = remember(thought.id) { Animatable(0f) }
 
     // Dónde está cada lugar del ensō, relativo a la pantalla
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -120,9 +124,19 @@ fun MomentScreen(
         breathing = false
     }
 
-    // Respiración lenta y giro casi imperceptible, una vez que el ensō llegó
+    // Terminada la guía, el ensō chico sigue el mismo ritmo: la última exhalación ya pasó, así
+    // que empieza inhalando, mientras vuela a su lugar.
+    LaunchedEffect(thought.id, breathing) {
+        if (breathing) return@LaunchedEffect
+        pulse.snapTo(0f)
+        while (true) {
+            pulse.animateTo(1f, tween(INHALE_MS, easing = FastOutSlowInEasing))
+            pulse.animateTo(0f, tween(EXHALE_MS, easing = FastOutSlowInEasing))
+        }
+    }
+
+    // Giro casi imperceptible, una vez que el ensō llegó
     val ambient = rememberInfiniteTransition(label = "ambient")
-    val idle by ambient.animateFloat(0.9f, 1f, infiniteRepeatable(tween(5000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "idle")
     val turn by ambient.animateFloat(0f, 360f, infiniteRepeatable(tween(180_000, easing = LinearEasing)), label = "turn")
 
     ZenBackground(Modifier.onGloballyPositioned { origin = it.boundsInRoot().topLeft }) {
@@ -206,7 +220,8 @@ fun MomentScreen(
             val bigStroke = BREATH_STROKE.toPx()
             val smallStroke = ICON_STROKE.toPx()
             fun state(v: Float): Triple<Offset, Float, Float>? {
-                val ambientScale = 1f + (idle - 1f) * v
+                val small = ICON_EXHALED + (1f - ICON_EXHALED) * pulse.value
+                val ambientScale = 1f + (small - 1f) * v
                 val endR = end?.let { (it.width - smallStroke) / 2f * ambientScale }
                 val startR = start?.let { (it.width - bigStroke) / 2f * scale.value }
                 return when {

@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val appVersionName = "1.3.0"
+val appVersionName = "1.4.0"
 
 android {
     namespace = "com.momentoestoico"
@@ -16,7 +16,7 @@ android {
         applicationId = "com.momentoestoico"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         versionName = appVersionName
     }
 

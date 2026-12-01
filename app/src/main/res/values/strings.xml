@@ -81,6 +81,7 @@
     <string name="channel_desc">El pensamiento estoico a la hora que has programado</string>
     <string name="snooze">En %1$d min</string>
     <string name="share_title">Compartir</string>
+    <string name="share_language">Idioma al compartir</string>
     <string name="share_image">Compartir imagen</string>
     <string name="share_text_only">Solo texto</string>
     <string name="share_format_square">Post</string>
